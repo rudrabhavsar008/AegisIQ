@@ -1,0 +1,70 @@
+# ==========================================
+# Secrets & Environment Credentials (NEVER COMMIT)
+# ==========================================
+.env
+.env.*
+!.env.example
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+**/secrets.h
+secrets.h
+*.jks
+*.keystore
+key.properties
+
+# ==========================================
+# Flutter & Dart Build Artifacts
+# ==========================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.pub-cache/
+.pub/
+
+# ==========================================
+# Android & Gradle
+# ==========================================
+android/**/gradle-wrapper.jar
+android/.gradle
+android/captures/
+android/gradlew
+android/gradlew.bat
+android/local.properties
+android/**/GeneratedPluginRegistrant.java
+
+# ==========================================
+# iOS & CocoaPods
+# ==========================================
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Pods/
+ios/.symlinks/
+ios/Runner/GeneratedPluginRegistrant.*
+*.mode1v3
+*.mode2v3
+*.moved-aside
+*.pbxuser
+*.perspectivev3
+xcuserdata/
+Pods/
+
+# ==========================================
+# ESP32 / PlatformIO Firmware Artifacts
+# ==========================================
+.pio/
+.pioenvs/
+.piolibdeps/
+firmware/.vscode/
+
+# ==========================================
+# IDE & Operating System Files
+# ==========================================
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+.DS_Store
+Thumbs.dbfirebase.json 
