@@ -68,3 +68,4 @@ firmware/.vscode/
 !.vscode/settings.json
 .DS_Store
 Thumbs.dbfirebase.json 
+firebase.json 
