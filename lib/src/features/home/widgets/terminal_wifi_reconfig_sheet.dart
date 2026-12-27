@@ -46,7 +46,10 @@ class _TerminalWifiReconfigSheetState
     // Auto-dismiss on success after showing notification
     ref.listen<WifiReconfigState>(wifiReconfigProvider, (prev, next) {
       if (next.step == WifiReconfigStep.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        final messenger = ScaffoldMessenger.of(context);
+        final navigator = Navigator.of(context, rootNavigator: true);
+
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Wi-Fi updated successfully!'),
             backgroundColor: AppTheme.colorEntry,
@@ -54,8 +57,8 @@ class _TerminalWifiReconfigSheetState
         );
         Future.delayed(const Duration(milliseconds: 600), () {
           if (!mounted) return;
-          if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
-            Navigator.of(context, rootNavigator: true).pop();
+          if (navigator.canPop()) {
+            navigator.pop();
           }
         });
       }

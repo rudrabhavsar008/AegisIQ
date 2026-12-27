@@ -50,10 +50,10 @@ class MqttProvider with ChangeNotifier {
 
       client!.subscribe(topic, MqttQos.atLeastOnce);
       client!.updates!.listen((List<MqttReceivedMessage<MqttMessage>> c) {
-        final MqttPublishMessage recMess = c[0].payload as MqttPublishMessage;
-        final String pt = MqttPublishPayload.bytesToStringAsString(
-          recMess.payload.message,
-        );
+        // final MqttPublishMessage recMess = c[0].payload as MqttPublishMessage;
+        // final String pt = MqttPublishPayload.bytesToStringAsString(
+        //   recMess.payload.message,
+        // );
 
         try {
           // final jsonData = jsonDecode(pt);

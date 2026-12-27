@@ -29,9 +29,24 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     final minutes = diff.inMinutes;
     final hours = diff.inHours;
-    final days = diff.inDays;
+    final totalDays = diff.inDays;
 
-    if (days > 0) return 'Offline for ${days}d';
+    if (totalDays > 0) {
+      int remainingDays = totalDays;
+      final years = remainingDays ~/ 365;
+      remainingDays %= 365;
+      final months = remainingDays ~/ 30;
+      final days = remainingDays % 30;
+
+      final parts = <String>[];
+      if (years > 0) parts.add('${years}y');
+      if (months > 0) parts.add('${months}m');
+      if (days > 0) parts.add('${days}d');
+
+      if (parts.isEmpty) return 'Offline today';
+      return 'Offline for ${parts.join(' ')}';
+    }
+
     if (hours > 0) return 'Online ${hours}h ago';
     return 'Online ${minutes}m ago';
   }
@@ -148,7 +163,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
             ),
           ),
           content: Text(
-            'Are you sure you want to remove "${device.name}" (${device.deviceId})? This action cannot be undone.',
+            device.name.trim().toUpperCase() ==
+                    device.deviceId.trim().toUpperCase()
+                ? 'Are you sure you want to remove "${device.deviceId}"? This action cannot be undone.'
+                : 'Are you sure you want to remove "${device.name}" (${device.deviceId})? This action cannot be undone.',
             style: TextStyle(
               color: isDark ? Colors.white70 : Colors.black87,
               fontSize: 13,
@@ -265,7 +283,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     final terminalSubtitle = currentDevice != null
         ? (effectivePing != null
-              ? '${_formatPingTime(effectivePing)} • ${currentDevice.firmwareVersion}${hasCustomName ? ' • ${currentDevice.deviceId}' : ''}'
+              ? '${_formatPingTime(effectivePing)}${hasCustomName ? ' • ${currentDevice.deviceId}' : ''}'
               : 'Never connected • ${currentDevice.firmwareVersion}${hasCustomName ? ' • ${currentDevice.deviceId}' : ''}')
         : 'Awaiting device association';
 

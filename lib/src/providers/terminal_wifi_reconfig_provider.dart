@@ -79,25 +79,39 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
   /// Request runtime permissions required for BLE scanning on Android & iOS
   Future<bool> _requestPermissions() async {
     if (Platform.isAndroid) {
-      // 1. Check & Request Bluetooth permissions (Android 12+)
-      final scanStatus = await Permission.bluetoothScan.request();
-      await Permission.bluetoothConnect.request();
+      final statuses = await [
+        Permission.bluetoothScan,
+        Permission.bluetoothConnect,
+        Permission.locationWhenInUse,
+      ].request();
 
-      // 2. Check & Request Location permission (Required for BLE beacon detection)
-      final locationStatus = await Permission.locationWhenInUse.request();
+      final scanStatus = statuses[Permission.bluetoothScan];
+      final connectStatus = statuses[Permission.bluetoothConnect];
+      final locationStatus = statuses[Permission.locationWhenInUse];
 
-      if (locationStatus.isPermanentlyDenied ||
-          scanStatus.isPermanentlyDenied) {
+      if (scanStatus?.isPermanentlyDenied == true ||
+          connectStatus?.isPermanentlyDenied == true ||
+          locationStatus?.isPermanentlyDenied == true) {
         state = state.copyWith(
           step: WifiReconfigStep.error,
           errorMessage:
-              'Permissions are permanently denied. Please enable Location and Bluetooth in App Settings.',
+              'Permissions are permanently denied. Please enable Bluetooth & Location in App Settings.',
           isBusy: false,
         );
         return false;
       }
 
-      if (!locationStatus.isGranted) {
+      if (scanStatus?.isGranted != true || connectStatus?.isGranted != true) {
+        state = state.copyWith(
+          step: WifiReconfigStep.error,
+          errorMessage:
+              'Bluetooth (Nearby Devices) permission is required to scan the terminal.',
+          isBusy: false,
+        );
+        return false;
+      }
+
+      if (locationStatus?.isGranted != true) {
         state = state.copyWith(
           step: WifiReconfigStep.error,
           errorMessage:
@@ -121,22 +135,17 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
     // 2. Check if Bluetooth is turned on
     final bleStatus = _ble.status;
     if (bleStatus == BleStatus.poweredOff) {
-      // Request Bluetooth enable
-      await Permission.bluetooth.request();
-      if (_ble.status == BleStatus.poweredOff) {
-        state = state.copyWith(
-          step: WifiReconfigStep.error,
-          errorMessage:
-              'Bluetooth is turned off. Please turn on Bluetooth to connect to the terminal.',
-          isBusy: false,
-        );
-        return;
-      }
+      state = state.copyWith(
+        step: WifiReconfigStep.error,
+        errorMessage: 'BLUETOOTH_OFF',
+        isBusy: false,
+      );
+      return;
     } else if (bleStatus == BleStatus.unauthorized) {
       state = state.copyWith(
         step: WifiReconfigStep.error,
         errorMessage:
-            'Bluetooth authorization denied. Check your app permissions.',
+            'Bluetooth authorization denied. Please allow Nearby Devices permission in App Settings.',
         isBusy: false,
       );
       return;
@@ -206,7 +215,7 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
     });
   }
 
-  /// Step 2: Push credentials and observe notification status
+  /// Step 2: Push credentials and observe JSON/numeric notification status
   Future<void> pushWifiCredentials({
     required String deviceId,
     required String ssid,
@@ -229,6 +238,7 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
     );
 
     final connCompleter = Completer<void>();
+    bool credentialsSent = false;
 
     _connectionSub = _ble
         .connectToDevice(
@@ -245,6 +255,26 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
                 connCompleter.completeError(
                   'BLE connection lost before completion.',
                 );
+              } else if (credentialsSent &&
+                  state.step == WifiReconfigStep.connecting) {
+                // Only treat disconnect as success if ESP32 had already moved to connecting
+                _updateFirestoreDeviceDoc(deviceId, ssid);
+                state = state.copyWith(
+                  step: WifiReconfigStep.success,
+                  statusMessage:
+                      'Credentials sent! Terminal is online on new Wi-Fi.',
+                  isBusy: false,
+                );
+                _cleanUpSubscriptions();
+              } else if (credentialsSent &&
+                  state.step == WifiReconfigStep.transmitting) {
+                state = state.copyWith(
+                  step: WifiReconfigStep.error,
+                  errorMessage:
+                      'Connection dropped before terminal confirmed Wi-Fi update.',
+                  isBusy: false,
+                );
+                _cleanUpSubscriptions();
               }
             }
           },
@@ -271,13 +301,18 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
           .listen(
             (data) => _handleTerminalResponse(data, deviceId, ssid),
             onError: (err) {
-              state = state.copyWith(
-                step: WifiReconfigStep.error,
-                errorMessage: 'Feedback error: $err',
-                isBusy: false,
-              );
+              if (!credentialsSent) {
+                state = state.copyWith(
+                  step: WifiReconfigStep.error,
+                  errorMessage: 'Feedback error: $err',
+                  isBusy: false,
+                );
+              }
             },
           );
+
+      // Give Android BLE stack time to register the CCCD notification descriptor
+      await Future.delayed(const Duration(milliseconds: 350));
 
       final payload = jsonEncode({
         "wifi_ssid": ssid.trim(),
@@ -298,6 +333,21 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
         writeChar,
         value: utf8.encode(payload),
       );
+      credentialsSent = true;
+
+      // Safety fallback timeout: NEVER assume success blindly
+      Future.delayed(const Duration(seconds: 20), () {
+        if (state.step == WifiReconfigStep.transmitting ||
+            state.step == WifiReconfigStep.connecting) {
+          state = state.copyWith(
+            step: WifiReconfigStep.error,
+            errorMessage:
+                'No confirmation from terminal. Please verify Wi-Fi SSID/password and ensure the green LED is blinking.',
+            isBusy: false,
+          );
+          _cleanUpSubscriptions();
+        }
+      });
     } catch (e) {
       state = state.copyWith(
         step: WifiReconfigStep.error,
@@ -314,10 +364,22 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
     String newSsid,
   ) async {
     try {
-      final codeStr = utf8.decode(rawBytes).trim();
-      final statusCode = int.tryParse(codeStr);
+      final rawStr = utf8.decode(rawBytes).trim();
+      int? statusCode;
 
-      if (statusCode == 100) {
+      // 1. Parse JSON payload sent by ESP32 (e.g., {"status":"CLAIM_OK","code":200})
+      if (rawStr.startsWith('{')) {
+        final decoded = jsonDecode(rawStr);
+        if (decoded is Map<String, dynamic>) {
+          final codeVal = decoded['code'];
+          statusCode = codeVal is int ? codeVal : int.tryParse('$codeVal');
+        }
+      } else {
+        // 2. Fallback for plain integer response
+        statusCode = int.tryParse(rawStr);
+      }
+
+      if (statusCode == 100 || statusCode == 102) {
         state = state.copyWith(
           step: WifiReconfigStep.connecting,
           statusMessage: 'Connecting to new network...',
@@ -330,7 +392,7 @@ class WifiReconfigNotifier extends StateNotifier<WifiReconfigState> {
           isBusy: false,
         );
         _cleanUpSubscriptions();
-      } else if (statusCode == 401) {
+      } else if (statusCode == 400 || statusCode == 401 || statusCode == 422) {
         state = state.copyWith(
           step: WifiReconfigStep.error,
           errorMessage: 'Incorrect password or network not found.',

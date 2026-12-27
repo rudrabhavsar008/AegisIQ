@@ -4,15 +4,11 @@ import 'package:intl/intl.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/session_pairing_engine.dart';
 import '../../../providers/firestore_provider.dart';
-// import '../../../models/access_log.dart';
 
 class StudentProfilePage extends ConsumerWidget {
   final StudentMetrics student;
 
-  const StudentProfilePage({
-    super.key,
-    required this.student,
-  });
+  const StudentProfilePage({super.key, required this.student});
 
   String _formatDuration(Duration d) {
     final hours = d.inHours;
@@ -38,22 +34,37 @@ class StudentProfilePage extends ConsumerWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isOnCampus = metrics.isOnCampusToday;
+
+    final now = DateTime.now();
+    Duration todayStay = Duration.zero;
+    for (final day in metrics.dailyActivities) {
+      if (day.date.year == now.year &&
+          day.date.month == now.month &&
+          day.date.day == now.day) {
+        todayStay = day.totalCompletedDuration;
+        break;
+      }
+    }
+
     final statusColor = isOnCampus ? AppTheme.colorEntry : AppTheme.colorExit;
 
     final cardBg = isDark ? AppTheme.darkCardBg : Colors.white;
-    final cardBorder = isDark ? AppTheme.darkCardBorder : AppTheme.lightCardBorder;
+    final cardBorder = isDark
+        ? AppTheme.darkCardBorder
+        : AppTheme.lightCardBorder;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('STUDENT PROFILE'),
-      ),
+      appBar: AppBar(title: const Text('STUDENT PROFILE')),
       body: SafeArea(
         child: CustomScrollView(
           physics: const ClampingScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 12.0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -65,7 +76,10 @@ class StudentProfilePage extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(color: cardBorder, width: 2),
                         boxShadow: const [
-                          BoxShadow(color: Color(0x14000000), offset: Offset(0, 4)),
+                          BoxShadow(
+                            color: Color(0x14000000),
+                            offset: Offset(0, 4),
+                          ),
                         ],
                       ),
                       child: Column(
@@ -79,13 +93,23 @@ class StudentProfilePage extends ConsumerWidget {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: LinearGradient(
-                                    colors: [statusColor.withAlpha(80), statusColor],
+                                    colors: [
+                                      statusColor.withAlpha(80),
+                                      statusColor,
+                                    ],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
-                                  border: Border.all(color: Colors.white, width: 2),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
                                 ),
-                                child: const Icon(Icons.person, color: Colors.white, size: 30),
+                                child: const Icon(
+                                  Icons.person,
+                                  color: Colors.white,
+                                  size: 30,
+                                ),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -94,7 +118,10 @@ class StudentProfilePage extends ConsumerWidget {
                                   children: [
                                     Text(
                                       metrics.name,
-                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
@@ -102,18 +129,26 @@ class StudentProfilePage extends ConsumerWidget {
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w800,
-                                        color: Theme.of(context).colorScheme.secondary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.secondary,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
                                   color: statusColor.withAlpha(35),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: statusColor, width: 1.5),
+                                  border: Border.all(
+                                    color: statusColor,
+                                    width: 1.5,
+                                  ),
                                 ),
                                 child: Text(
                                   isOnCampus ? 'IN CAMPUS' : 'OUT OF CAMPUS',
@@ -128,18 +163,30 @@ class StudentProfilePage extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1D143C) : const Color(0xFFF4F2FB),
+                              color: isDark
+                                  ? const Color(0xFF1D143C)
+                                  : const Color(0xFFF4F2FB),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.school_rounded, size: 16, color: AppTheme.primaryPurple),
+                                const Icon(
+                                  Icons.school_rounded,
+                                  size: 16,
+                                  color: AppTheme.primaryPurple,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   '${metrics.department}  •  Semester ${metrics.sem}',
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ],
                             ),
@@ -155,8 +202,10 @@ class StudentProfilePage extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _buildMetricTile(
-                            title: 'TOTAL ATTENDANCE',
-                            value: '${metrics.totalDaysPresent} Days',
+                            title: 'TODAY STAY',
+                            value: todayStay.inSeconds > 0
+                                ? _formatDuration(todayStay)
+                                : '--',
                             color: AppTheme.colorShield,
                             cardBg: cardBg,
                             cardBorder: cardBorder,
@@ -209,26 +258,34 @@ class StudentProfilePage extends ConsumerWidget {
             // Daily Grouped Multi-Session Feed
             metrics.dailyActivities.isEmpty
                 ? const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24.0),
-                child: Center(
-                  child: Text(
-                    'No individual activity registered',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF9CA3AF)),
-                  ),
-                ),
-              ),
-            )
+                    child: Padding(
+                      padding: EdgeInsets.all(24.0),
+                      child: Center(
+                        child: Text(
+                          'No individual activity registered',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF9CA3AF),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
                 : SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList.builder(
-                itemCount: metrics.dailyActivities.length,
-                itemBuilder: (context, index) {
-                  final dayActivity = metrics.dailyActivities[index];
-                  return _buildDailyActivitySection(dayActivity, isDark, cardBg, cardBorder);
-                },
-              ),
-            ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.builder(
+                      itemCount: metrics.dailyActivities.length,
+                      itemBuilder: (context, index) {
+                        final dayActivity = metrics.dailyActivities[index];
+                        return _buildDailyActivitySection(
+                          dayActivity,
+                          isDark,
+                          cardBg,
+                          cardBorder,
+                        );
+                      },
+                    ),
+                  ),
 
             const SliverToBoxAdapter(child: SizedBox(height: 30)),
           ],
@@ -238,11 +295,11 @@ class StudentProfilePage extends ConsumerWidget {
   }
 
   Widget _buildDailyActivitySection(
-      DailyCampusActivity day,
-      bool isDark,
-      Color cardBg,
-      Color cardBorder,
-      ) {
+    DailyCampusActivity day,
+    bool isDark,
+    Color cardBg,
+    Color cardBorder,
+  ) {
     final dateStr = DateFormat('EEE, dd MMM yyyy').format(day.date);
     final hasDuration = day.totalCompletedDuration > Duration.zero;
 
@@ -261,39 +318,57 @@ class StudentProfilePage extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1F1545) : const Color(0xFFEEEAF8),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(18),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.calendar_month_rounded, size: 15, color: AppTheme.primaryPurple),
+                    const Icon(
+                      Icons.calendar_month_rounded,
+                      size: 15,
+                      color: AppTheme.primaryPurple,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       dateStr,
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: day.hasActiveSession
                         ? AppTheme.colorEntry.withAlpha(40)
-                        : (hasDuration ? AppTheme.primaryPurple.withAlpha(40) : Colors.grey.withAlpha(30)),
+                        : (hasDuration
+                              ? AppTheme.primaryPurple.withAlpha(40)
+                              : Colors.grey.withAlpha(30)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     day.hasActiveSession
                         ? 'Active • Total: ${_formatDuration(day.totalCompletedDuration)}'
-                        : (hasDuration ? 'Total Stay: ${_formatDuration(day.totalCompletedDuration)}' : 'Single Tap'),
+                        : (hasDuration
+                              ? 'Total Stay: ${_formatDuration(day.totalCompletedDuration)}'
+                              : 'Single Tap'),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w900,
                       color: day.hasActiveSession
                           ? AppTheme.colorEntry
-                          : (hasDuration ? AppTheme.primaryPurple : const Color(0xFF9CA3AF)),
+                          : (hasDuration
+                                ? AppTheme.primaryPurple
+                                : const Color(0xFF9CA3AF)),
                     ),
                   ),
                 ),
@@ -315,8 +390,11 @@ class StudentProfilePage extends ConsumerWidget {
 
                 CampusSession? matchedSession;
                 for (final s in day.sessions) {
-                  final isExitMatch = (s.exitLog?.logId.isNotEmpty == true && s.exitLog?.logId == log.logId) ||
-                      (s.exitLog?.timestamp == log.timestamp && s.exitLog?.action == log.action);
+                  final isExitMatch =
+                      (s.exitLog?.logId.isNotEmpty == true &&
+                          s.exitLog?.logId == log.logId) ||
+                      (s.exitLog?.timestamp == log.timestamp &&
+                          s.exitLog?.action == log.action);
 
                   if (isExitMatch) {
                     matchedSession = s;
@@ -324,7 +402,8 @@ class StudentProfilePage extends ConsumerWidget {
                   }
                 }
 
-                final showDurationBadge = !isEntry &&
+                final showDurationBadge =
+                    !isEntry &&
                     matchedSession != null &&
                     matchedSession.status == SessionStatus.completed &&
                     matchedSession.duration != null;
@@ -336,7 +415,10 @@ class StudentProfilePage extends ConsumerWidget {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration: BoxDecoration(color: badgeColor, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: badgeColor,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -350,16 +432,26 @@ class StudentProfilePage extends ConsumerWidget {
                       const SizedBox(width: 10),
                       Text(
                         'Gate: ${log.gateId}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF9CA3AF)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF9CA3AF),
+                        ),
                       ),
                       const Spacer(),
                       if (showDurationBadge) ...[
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.colorEntry.withAlpha(25),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppTheme.colorEntry, width: 1),
+                            border: Border.all(
+                              color: AppTheme.colorEntry,
+                              width: 1,
+                            ),
                           ),
                           child: Text(
                             'Session: ${_formatDuration(matchedSession.duration!)}',
@@ -374,7 +466,10 @@ class StudentProfilePage extends ConsumerWidget {
                       ],
                       Text(
                         DateFormat('hh:mm:ss a').format(log.timestamp),
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ],
                   ),
